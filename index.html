@@ -85,19 +85,25 @@ function merge(remote){
 }
 function broadcast(){ if(sendState) try{sendState(S)}catch(e){} }
 function commit(){save();render();broadcast()}
-(async()=>{
+const peers={};const senders=[];
+const upd=()=>{const n=new Set(Object.values(peers).flat()).size;$('#st').textContent=n?`● online (${n})`:'czekam na drugą osobę'};
+async function join(name,url){
   try{
-    const {joinRoom}=await import('https://esm.run/trystero');
-    const r=joinRoom({appId:'easy-shopping-list-pl'},room);
+    const {joinRoom}=await import(url);
+    const r=joinRoom({appId:'h6b1.github.io/easyshoppinglist'},room);
     const [send,get]=r.makeAction('state');
-    sendState=send;
-    const upd=()=>{const n=Object.keys(r.getPeers()).length;$('#st').textContent=n?`● online (${n})`:'czekam na drugą osobę'};
-    r.onPeerJoin(id=>{send(S,id);upd()});
-    r.onPeerLeave(upd);
+    senders.push(send);peers[name]=[];
+    const refresh=()=>{peers[name]=Object.keys(r.getPeers());upd()};
+    r.onPeerJoin(id=>{try{send(S,id)}catch(e){}refresh()});
+    r.onPeerLeave(refresh);
     get(d=>merge(d));
-    upd();
-  }catch(e){$('#st').textContent='brak sync'}
-})();
+  }catch(e){console.warn('sync',name,e)}
+}
+sendState=d=>senders.forEach(f=>{try{f(d)}catch(e){}});
+// kilka niezależnych kanałów łączenia równolegle – działa, jeśli działa którykolwiek
+join('nostr','https://esm.run/@trystero-p2p/nostr');
+join('torrent','https://esm.run/@trystero-p2p/torrent');
+join('mqtt','https://esm.run/@trystero-p2p/mqtt');
 $('#st').textContent='łączenie…';
 
 $('#share').onclick=async()=>{
@@ -123,11 +129,12 @@ function totals(){
     for(const it of d.items){
       if(!it.name.trim())continue;
       const [q,u]=toBase(+it.qty||0,it.unit);
-      const key=norm(it.name)+'|'+u;
-      const t=T[key]||(T[key]={key,name:it.name.trim(),unit:u,qty:0,parts:[]});
-      t.qty+=q;t.parts.push({dish:d.name,qty:q,unit:u});
+      const key=norm(it.name);
+      const t=T[key]||(T[key]={key,name:it.name.trim(),units:{},parts:[]});
+      t.units[u]=(t.units[u]||0)+q;t.parts.push({dish:d.name,qty:q,unit:u});
     }
   }
+  for(const t of Object.values(T))t.text=Object.entries(t.units).map(([u,q])=>fmt(q,u)).join(' + ');
   return Object.values(T);
 }
 
@@ -140,7 +147,7 @@ function render(){
   if(tab==='list'){
     const T=totals().sort((a,b)=>{const ca=!!S.checked[a.key]?.v,cb=!!S.checked[b.key]?.v;return ca-cb||a.name.localeCompare(b.name,'pl')});
     if(!T.length){m.innerHTML='<div class="empty">Lista jest pusta.<br>Dodaj dania w zakładce „Dania” i zaznacz te, które robisz.</div>';return}
-    m.innerHTML=T.map(t=>{const c=S.checked[t.key]?.v;return `<div class="card"><div class="row ${c?'done':''}" data-k="${esc(t.key)}"><input type="checkbox" ${c?'checked':''}><span class="n">${esc(t.name)}</span><span class="q">${fmt(t.qty,t.unit)}</span></div></div>`}).join('')+
+    m.innerHTML=T.map(t=>{const c=S.checked[t.key]?.v;return `<div class="card"><div class="row ${c?'done':''}" data-k="${esc(t.key)}"><input type="checkbox" ${c?'checked':''}><span class="n">${esc(t.name)}</span><span class="q">${esc(t.text)}</span></div></div>`}).join('')+
       `<div class="acts"><button class="btn s" id="reset">Wyczyść zaznaczenia</button></div><p style="text-align:center"><small>Przytrzymaj pozycję, by zobaczyć z jakich dań pochodzi.</small></p>`;
     $('#reset').onclick=()=>{const ts=Date.now();for(const k of Object.keys(S.checked))S.checked[k]={v:false,ts};commit()};
     m.querySelectorAll('.row').forEach(bindRow);
@@ -169,7 +176,7 @@ function bindRow(r){
 function showParts(key){
   const t=totals().find(x=>x.key===key);if(!t)return;
   if(navigator.vibrate)navigator.vibrate(20);
-  open(`<h2>${esc(t.name)}</h2>${t.parts.map(p=>`<div class="sub"><span>${esc(p.dish)}</span><b>${fmt(p.qty,p.unit)}</b></div>`).join('')}<div class="sub"><b>Razem</b><b>${fmt(t.qty,t.unit)}</b></div><div class="acts"><button class="btn" id="x">Zamknij</button></div>`);
+  open(`<h2>${esc(t.name)}</h2>${t.parts.map(p=>`<div class="sub"><span>${esc(p.dish)}</span><b>${fmt(p.qty,p.unit)}</b></div>`).join('')}<div class="sub"><b>Razem</b><b>${esc(t.text)}</b></div><div class="acts"><button class="btn" id="x">Zamknij</button></div>`);
   $('#x').onclick=close;
 }
 
