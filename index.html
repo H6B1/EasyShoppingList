@@ -17,10 +17,10 @@ header button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:
 main{padding:12px;max-width:640px;margin:auto}
 .card{background:var(--c);border:1px solid var(--b);border-radius:12px;margin-bottom:8px}
 .row{display:flex;align-items:center;gap:12px;padding:14px;user-select:none;-webkit-user-select:none}
-.row input[type=checkbox]{margin:-10px;padding:10px;box-sizing:content-box}
+.row input[type=checkbox]{margin:-12px;padding:12px;box-sizing:content-box}
 .row .n{flex:1}.row .q{color:var(--m);font-variant-numeric:tabular-nums}
 .row.done .n,.row.done .q{text-decoration:line-through;opacity:.45}
-input[type=checkbox]{width:22px;height:22px;accent-color:var(--g)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--g)}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;padding:16px;border:0;background:none;color:var(--m);font-size:15px;font-weight:600}
 nav button.on{color:var(--g)}
@@ -59,7 +59,7 @@ small{color:var(--m)}
 
 <script type="module">
 const $=s=>document.querySelector(s);
-const VERSION='0.5.0';
+const VERSION='0.5.1';
 $('#ver').textContent='v'+VERSION;
 const UNITS=['szt','g','kg','ml','l','łyżka','łyżeczka','opak.','szkl.'];
 const uid=()=>Math.random().toString(36).slice(2,10);
