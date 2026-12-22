@@ -47,6 +47,7 @@ small{color:var(--m)}
   <button id="share">Udostępnij</button>
 </header>
 <main id="main"></main>
+<p style="text-align:center;margin:0 0 12px"><small><a id="ver" href="https://github.com/H6B1/EasyShoppingList/tags" target="_blank" rel="noopener" style="color:inherit"></a></small></p>
 <button class="fab" id="fab" style="display:none">+ Danie</button>
 <nav>
   <button id="t-list" class="on">Lista</button>
@@ -58,6 +59,8 @@ small{color:var(--m)}
 
 <script type="module">
 const $=s=>document.querySelector(s);
+const VERSION='0.5.0';
+$('#ver').textContent='v'+VERSION;
 const UNITS=['szt','g','kg','ml','l','łyżka','łyżeczka','opak.','szkl.'];
 const uid=()=>Math.random().toString(36).slice(2,10);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
