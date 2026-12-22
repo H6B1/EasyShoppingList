@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2e7d32">
+<title>Lista zakupów</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--g:#2e7d32;--bg:#f4f6f4;--c:#fff;--t:#1d231d;--m:#7a857a;--b:#e3e8e3}
+@media(prefers-color-scheme:dark){:root{--g:#66bb6a;--bg:#121512;--c:#1c211c;--t:#e8ece8;--m:#8a958a;--b:#2a312a}}
+body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0;flex:1}
+header button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:14px}
+#st{font-size:12px;opacity:.9}
+main{padding:12px;max-width:640px;margin:auto}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:12px;padding:14px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.row .n{flex:1}.row .q{color:var(--m);font-variant-numeric:tabular-nums}
+.row.done .n,.row.done .q{text-decoration:line-through;opacity:.45}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--g)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:16px;border:0;background:none;color:var(--m);font-size:15px;font-weight:600}
+nav button.on{color:var(--g)}
+.fab{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));background:var(--g);color:#fff;border:0;border-radius:28px;padding:14px 20px;font-size:16px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.empty{text-align:center;color:var(--m);padding:40px 10px}
+.btn{background:var(--g);color:#fff;border:0;border-radius:10px;padding:12px 14px;font-size:15px}
+.btn.s{background:var(--b);color:var(--t)}.btn.d{background:#c62828}
+input,select,textarea{font:inherit;color:var(--t);background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:10px;width:100%}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10;display:none;align-items:flex-end}
+.modal.on{display:flex}
+.sheet{background:var(--c);width:100%;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));max-width:640px;margin:auto}
+.sheet h2{margin:0 0 12px;font-size:18px}
+.it{display:grid;grid-template-columns:1fr 70px 80px 36px;gap:6px;margin-bottom:6px}
+.it button{border:0;background:none;color:#c62828;font-size:20px}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.acts>*{flex:1}
+small{color:var(--m)}
+.sub{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--b)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛒 Lista zakupów</h1>
+  <span id="st">offline</span>
+  <button id="share">Udostępnij</button>
+</header>
+<main id="main"></main>
+<button class="fab" id="fab" style="display:none">+ Danie</button>
+<nav>
+  <button id="t-list" class="on">Lista</button>
+  <button id="t-dishes">Dania</button>
+</nav>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<datalist id="names"></datalist>
+
+<script type="module">
+const $=s=>document.querySelector(s);
+const UNITS=['szt','g','kg','ml','l','łyżka','łyżeczka','opak.','szkl.'];
+const uid=()=>Math.random().toString(36).slice(2,10);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- stan + zapis ---------- */
+let S=JSON.parse(localStorage.getItem('sl')||'null')||{dishes:{},checked:{}};
+let tab='list';
+const save=()=>{localStorage.setItem('sl',JSON.stringify(S))};
+
+/* ---------- pokój (wspólny kod) ---------- */
+let room=new URLSearchParams(location.hash.slice(1)).get('room')||localStorage.getItem('room');
+if(!room){room=uid()+uid();}
+localStorage.setItem('room',room);
+history.replaceState(null,'','#room='+room);
+
+/* ---------- synchronizacja P2P (WebRTC, bez serwera na dane) ---------- */
+let sendState=null;
+function merge(remote){
+  let ch=false;
+  for(const [id,d] of Object.entries(remote.dishes||{})){
+    if(!S.dishes[id]||S.dishes[id].ts<d.ts){S.dishes[id]=d;ch=true}
+  }
+  for(const [k,c] of Object.entries(remote.checked||{})){
+    if(!S.checked[k]||S.checked[k].ts<c.ts){S.checked[k]=c;ch=true}
+  }
+  if(ch){save();render()}
+}
+function broadcast(){ if(sendState) try{sendState(S)}catch(e){} }
+function commit(){save();render();broadcast()}
+(async()=>{
+  try{
+    const {joinRoom}=await import('https://esm.run/trystero');
+    const r=joinRoom({appId:'easy-shopping-list-pl'},room);
+    const [send,get]=r.makeAction('state');
+    sendState=send;
+    const upd=()=>{const n=Object.keys(r.getPeers()).length;$('#st').textContent=n?`● online (${n})`:'czekam na drugą osobę'};
+    r.onPeerJoin(id=>{send(S,id);upd()});
+    r.onPeerLeave(upd);
+    get(d=>merge(d));
+    upd();
+  }catch(e){$('#st').textContent='brak sync'}
+})();
+$('#st').textContent='łączenie…';
+
+$('#share').onclick=async()=>{
+  const url=location.href;
+  if(navigator.share){try{await navigator.share({title:'Lista zakupów',url});return}catch(e){}}
+  try{await navigator.clipboard.writeText(url);alert('Link skopiowany. Wyślij go drugiej osobie – po otwarciu będziecie na wspólnej liście.')}
+  catch(e){prompt('Skopiuj link:',url)}
+};
+
+/* ---------- agregacja ---------- */
+const norm=s=>s.trim().toLowerCase();
+function toBase(q,u){u=(u||'szt').toLowerCase();if(u==='kg')return[q*1000,'g'];if(u==='l')return[q*1000,'ml'];return[q,u]}
+function fmt(q,u){
+  if(u==='g'&&q>=1000)return[+(q/1000).toFixed(2)+'',' kg'].join('');
+  if(u==='ml'&&q>=1000)return[+(q/1000).toFixed(2)+'',' l'].join('');
+  return +(+q).toFixed(2)+' '+u;
+}
+const dishes=()=>Object.values(S.dishes).filter(d=>!d.del).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
+function totals(){
+  const T={};
+  for(const d of dishes()){
+    if(!d.on)continue;
+    for(const it of d.items){
+      if(!it.name.trim())continue;
+      const [q,u]=toBase(+it.qty||0,it.unit);
+      const key=norm(it.name)+'|'+u;
+      const t=T[key]||(T[key]={key,name:it.name.trim(),unit:u,qty:0,parts:[]});
+      t.qty+=q;t.parts.push({dish:d.name,qty:q,unit:u});
+    }
+  }
+  return Object.values(T);
+}
+
+/* ---------- render ---------- */
+function render(){
+  $('#names').innerHTML=[...new Set(dishes().flatMap(d=>d.items.map(i=>i.name.trim())).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
+  $('#t-list').className=tab==='list'?'on':'';$('#t-dishes').className=tab==='dishes'?'on':'';
+  $('#fab').style.display=tab==='dishes'?'block':'none';
+  const m=$('#main');
+  if(tab==='list'){
+    const T=totals().sort((a,b)=>{const ca=!!S.checked[a.key]?.v,cb=!!S.checked[b.key]?.v;return ca-cb||a.name.localeCompare(b.name,'pl')});
+    if(!T.length){m.innerHTML='<div class="empty">Lista jest pusta.<br>Dodaj dania w zakładce „Dania” i zaznacz te, które robisz.</div>';return}
+    m.innerHTML=T.map(t=>{const c=S.checked[t.key]?.v;return `<div class="card"><div class="row ${c?'done':''}" data-k="${esc(t.key)}"><input type="checkbox" ${c?'checked':''}><span class="n">${esc(t.name)}</span><span class="q">${fmt(t.qty,t.unit)}</span></div></div>`}).join('')+
+      `<div class="acts"><button class="btn s" id="reset">Wyczyść zaznaczenia</button></div><p style="text-align:center"><small>Przytrzymaj pozycję, by zobaczyć z jakich dań pochodzi.</small></p>`;
+    $('#reset').onclick=()=>{const ts=Date.now();for(const k of Object.keys(S.checked))S.checked[k]={v:false,ts};commit()};
+    m.querySelectorAll('.row').forEach(bindRow);
+  }else{
+    const D=dishes();
+    m.innerHTML=D.length?D.map(d=>`<div class="card"><div class="row" data-id="${d.id}"><input type="checkbox" ${d.on?'checked':''}><span class="n">${esc(d.name)}<br><small>${d.items.length} produktów</small></span><button class="btn s" data-edit="${d.id}">Edytuj</button></div></div>`).join(''):'<div class="empty">Brak dań. Dodaj pierwsze przyciskiem poniżej.</div>';
+    m.querySelectorAll('.row').forEach(r=>{
+      const id=r.dataset.id;
+      r.querySelector('input').onchange=e=>{const d=S.dishes[id];d.on=e.target.checked;d.ts=Date.now();commit()};
+      r.querySelector('[data-edit]').onclick=()=>editDish(id);
+    });
+  }
+}
+
+/* ---------- przytrzymanie / klik na liście ---------- */
+function bindRow(r){
+  const key=r.dataset.k;let timer=null,long=false,sx=0,sy=0;
+  const toggle=()=>{S.checked[key]={v:!S.checked[key]?.v,ts:Date.now()};commit()};
+  r.addEventListener('contextmenu',e=>e.preventDefault());
+  r.addEventListener('pointerdown',e=>{long=false;sx=e.clientX;sy=e.clientY;timer=setTimeout(()=>{long=true;showParts(key)},450)});
+  r.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>10)clearTimeout(timer)});
+  const end=()=>clearTimeout(timer);
+  r.addEventListener('pointerup',end);r.addEventListener('pointercancel',end);r.addEventListener('pointerleave',end);
+  r.addEventListener('click',e=>{e.preventDefault();if(!long)toggle()});
+}
+function showParts(key){
+  const t=totals().find(x=>x.key===key);if(!t)return;
+  if(navigator.vibrate)navigator.vibrate(20);
+  open(`<h2>${esc(t.name)}</h2>${t.parts.map(p=>`<div class="sub"><span>${esc(p.dish)}</span><b>${fmt(p.qty,p.unit)}</b></div>`).join('')}<div class="sub"><b>Razem</b><b>${fmt(t.qty,t.unit)}</b></div><div class="acts"><button class="btn" id="x">Zamknij</button></div>`);
+  $('#x').onclick=close;
+}
+
+/* ---------- modal ---------- */
+const open=h=>{$('#sheet').innerHTML=h;$('#modal').classList.add('on')};
+const close=()=>$('#modal').classList.remove('on');
+$('#modal').onclick=e=>{if(e.target.id==='modal')close()};
+
+function itemRow(it={name:'',qty:'',unit:'szt'}){
+  return `<div class="it"><input list="names" placeholder="Produkt" value="${esc(it.name)}"><input type="number" inputmode="decimal" step="any" placeholder="Ile" value="${it.qty}"><select>${UNITS.map(u=>`<option ${u===it.unit?'selected':''}>${u}</option>`).join('')}</select><button type="button">✕</button></div>`;
+}
+function editDish(id){
+  const d=id?S.dishes[id]:{name:'',items:[{name:'',qty:'',unit:'szt'}],on:true};
+  open(`<h2>${id?'Edytuj danie':'Nowe danie'}</h2><input id="dn" placeholder="Nazwa dania" value="${esc(d.name)}" style="margin-bottom:10px"><div id="its">${d.items.map(itemRow).join('')}</div>
+  <div class="acts"><button class="btn s" id="addi">+ Produkt</button><button class="btn s" id="imp">Import z LLM</button></div>
+  <div class="acts"><button class="btn" id="ok">Zapisz</button>${id?'<button class="btn d" id="del">Usuń</button>':''}</div>`);
+  const its=$('#its');
+  its.onclick=e=>{if(e.target.tagName==='BUTTON')e.target.parentNode.remove()};
+  $('#addi').onclick=()=>{its.insertAdjacentHTML('beforeend',itemRow());its.lastChild.querySelector('input').focus()};
+  $('#imp').onclick=()=>importDish();
+  $('#ok').onclick=()=>{
+    const name=$('#dn').value.trim();if(!name){$('#dn').focus();return}
+    const items=[...its.children].map(r=>{const i=r.querySelectorAll('input,select');return{name:i[0].value.trim(),qty:+i[1].value||0,unit:i[2].value}}).filter(i=>i.name);
+    const did=id||uid();
+    S.dishes[did]={id:did,name,items,on:d.on,ts:Date.now()};
+    close();commit();
+  };
+  if(id)$('#del').onclick=()=>{if(confirm('Usunąć danie?')){S.dishes[id]={...S.dishes[id],del:true,on:false,ts:Date.now()};close();commit()}};
+}
+
+/* ---------- import z LLM ---------- */
+const PROMPT=`Przeczytaj poniższy przepis (link lub tekst) i zwróć WYŁĄCZNIE JSON, bez komentarza, w formacie:
+{"name":"Nazwa dania","items":[{"name":"produkt w mianowniku, liczba pojedyncza, np. mąka pszenna","qty":500,"unit":"g"}]}
+Dozwolone jednostki: szt, g, kg, ml, l, łyżka, łyżeczka, opak., szkl. Pomiń sól, pieprz i wodę. Ilości dla całego przepisu jako liczby.
+
+Przepis: `;
+function importDish(){
+  open(`<h2>Import z LLM</h2><p><small>1) Skopiuj prompt, wklej go do darmowego czatu (ChatGPT, Claude, Gemini…) razem z linkiem do przepisu. 2) Wklej odpowiedź (JSON) poniżej.</small></p>
+  <button class="btn s" id="cp" style="width:100%;margin-bottom:10px">Kopiuj prompt</button>
+  <textarea id="js" rows="8" placeholder='{"name":"Sernik","items":[…]}'></textarea>
+  <div class="acts"><button class="btn" id="go">Dodaj danie</button><button class="btn s" id="no">Anuluj</button></div>`);
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(PROMPT);$('#cp').textContent='Skopiowano ✓'}catch(e){prompt('Skopiuj:',PROMPT)}};
+  $('#no').onclick=close;
+  $('#go').onclick=()=>{
+    try{
+      const t=$('#js').value;const o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+      if(!o.name||!Array.isArray(o.items))throw 0;
+      const id=uid();
+      S.dishes[id]={id,name:String(o.name),on:true,ts:Date.now(),items:o.items.map(i=>({name:String(i.name||''),qty:+i.qty||0,unit:UNITS.includes(i.unit)?i.unit:'szt'})).filter(i=>i.name)};
+      close();commit();editDish(id);
+    }catch(e){alert('Nie rozpoznano JSON-a. Sprawdź odpowiedź LLM.')}
+  };
+}
+
+$('#t-list').onclick=()=>{tab='list';render()};
+$('#t-dishes').onclick=()=>{tab='dishes';render()};
+$('#fab').onclick=()=>editDish();
+render();
+</script>
+</body>
+</html>
