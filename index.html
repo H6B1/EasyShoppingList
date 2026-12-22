@@ -98,19 +98,20 @@ async function join(name,url){
   try{
     const {joinRoom}=await import(url);
     const r=joinRoom({appId:'h6b1.github.io/easyshoppinglist'},room);
-    const [send,get]=r.makeAction('state');
+    const act=r.makeAction('state');
+    const send=async(d,t)=>{try{await act.send(d,t?{target:t}:undefined)}catch(e){}};
     senders.push(send);peers[name]=[];chan[name]='ok';upd();
     const refresh=()=>{peers[name]=Object.keys(r.getPeers());upd()};
-    r.onPeerJoin(id=>{try{send(S,id)}catch(e){}refresh()});
+    r.onPeerJoin(c=>{send(S,c&&c.peerId||c);refresh()});
     r.onPeerLeave(refresh);
-    get(d=>merge(d));
+    act.onMessage(d=>merge(d));
   }catch(e){chan[name]=String(e&&e.message||e);upd();console.warn('sync',name,e)}
 }
 sendState=d=>senders.forEach(f=>{try{f(d)}catch(e){}});
 // kilka niezależnych kanałów łączenia równolegle – działa, jeśli działa którykolwiek
-join('nostr','https://esm.run/@trystero-p2p/nostr');
-join('torrent','https://esm.run/@trystero-p2p/torrent');
-join('mqtt','https://esm.run/@trystero-p2p/mqtt');
+join('nostr','https://esm.run/@trystero-p2p/nostr@0.27.0');
+join('torrent','https://esm.run/@trystero-p2p/torrent@0.27.0');
+join('mqtt','https://esm.run/@trystero-p2p/mqtt@0.27.0');
 
 $('#share').onclick=async()=>{
   const url=location.href;
