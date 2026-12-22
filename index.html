@@ -50,6 +50,7 @@ small{color:var(--m)}
 <nav>
   <button id="t-list" class="on">Lista</button>
   <button id="t-dishes">Dania</button>
+  <button id="t-loose">Luźne</button>
 </nav>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <datalist id="names"></datalist>
@@ -62,6 +63,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 
 /* ---------- stan + zapis ---------- */
 let S=JSON.parse(localStorage.getItem('sl')||'null')||{dishes:{},checked:{}};
+S.loose=S.loose||{};
 let tab='list';
 const save=()=>{localStorage.setItem('sl',JSON.stringify(S))};
 
@@ -77,6 +79,9 @@ function merge(remote){
   let ch=false;
   for(const [id,d] of Object.entries(remote.dishes||{})){
     if(!S.dishes[id]||S.dishes[id].ts<d.ts){S.dishes[id]=d;ch=true}
+  }
+  for(const [id,d] of Object.entries(remote.loose||{})){
+    if(!S.loose[id]||S.loose[id].ts<d.ts){S.loose[id]=d;ch=true}
   }
   for(const [k,c] of Object.entries(remote.checked||{})){
     if(!S.checked[k]||S.checked[k].ts<c.ts){S.checked[k]=c;ch=true}
@@ -141,6 +146,13 @@ function totals(){
       t.units[u]=(t.units[u]||0)+q;t.parts.push({dish:d.name,qty:q,unit:u});
     }
   }
+  for(const l of Object.values(S.loose)){
+    if(l.del||!l.name.trim())continue;
+    const [q,u]=toBase(+l.qty||0,l.unit);
+    const key=norm(l.name);
+    const t=T[key]||(T[key]={key,name:l.name.trim(),units:{},parts:[]});
+    t.units[u]=(t.units[u]||0)+q;t.parts.push({dish:'Luźne',qty:q,unit:u});
+  }
   for(const t of Object.values(T))t.text=Object.entries(t.units).map(([u,q])=>fmt(q,u)).join(' + ');
   return Object.values(T);
 }
@@ -148,16 +160,23 @@ function totals(){
 /* ---------- render ---------- */
 function render(){
   $('#names').innerHTML=[...new Set(dishes().flatMap(d=>d.items.map(i=>i.name.trim())).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
-  $('#t-list').className=tab==='list'?'on':'';$('#t-dishes').className=tab==='dishes'?'on':'';
+  $('#t-list').className=tab==='list'?'on':'';$('#t-dishes').className=tab==='dishes'?'on':'';$('#t-loose').className=tab==='loose'?'on':'';
   $('#fab').style.display=tab==='dishes'?'block':'none';
   const m=$('#main');
   if(tab==='list'){
     const T=totals().sort((a,b)=>{const ca=!!S.checked[a.key]?.v,cb=!!S.checked[b.key]?.v;return ca-cb||a.name.localeCompare(b.name,'pl')});
-    if(!T.length){m.innerHTML='<div class="empty">Lista jest pusta.<br>Dodaj dania w zakładce „Dania” i zaznacz te, które robisz.</div>';return}
+    if(!T.length){m.innerHTML='<div class="empty">Lista jest pusta.<br>Dodaj dania w zakładce „Dania” albo luźne produkty w „Luźne”.</div>';return}
     m.innerHTML=T.map(t=>{const c=S.checked[t.key]?.v;return `<div class="card"><div class="row ${c?'done':''}" data-k="${esc(t.key)}"><input type="checkbox" ${c?'checked':''}><span class="n">${esc(t.name)}</span><span class="q">${esc(t.text)}</span></div></div>`}).join('')+
       `<div class="acts"><button class="btn s" id="reset">Wyczyść zaznaczenia</button></div><p style="text-align:center"><small>Przytrzymaj pozycję, by zobaczyć z jakich dań pochodzi.</small></p>`;
     $('#reset').onclick=()=>{const ts=Date.now();for(const k of Object.keys(S.checked))S.checked[k]={v:false,ts};commit()};
     m.querySelectorAll('.row').forEach(bindRow);
+  }else if(tab==='loose'){
+    const L=Object.values(S.loose).filter(l=>!l.del).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
+    m.innerHTML=`<div class="card" style="padding:10px"><div class="it" style="grid-template-columns:1fr 70px 80px"><input id="ln" list="names" placeholder="Produkt (np. papier toaletowy)"><input id="lq" type="number" inputmode="decimal" step="any" placeholder="Ile" value="1"><select id="lu">${UNITS.map(u=>`<option>${u}</option>`).join('')}</select></div><button class="btn" id="la" style="width:100%">+ Dodaj</button></div>`+
+      (L.length?L.map(l=>`<div class="card"><div class="row"><span class="n">${esc(l.name)}</span><span class="q">${esc(fmt(l.qty||0,l.unit))}</span><button class="btn d" data-del="${l.id}">✕</button></div></div>`).join(''):'<div class="empty">Brak luźnych produktów.<br>Dodaj rzeczy niezwiązane z żadnym daniem – trafią na główną listę.</div>');
+    const add=()=>{const name=$('#ln').value.trim();if(!name){$('#ln').focus();return}const id=uid();S.loose[id]={id,name,qty:+$('#lq').value||0,unit:$('#lu').value,ts:Date.now()};commit()};
+    $('#la').onclick=add;$('#ln').onkeydown=e=>{if(e.key==='Enter')add()};
+    m.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;S.loose[id]={...S.loose[id],del:true,ts:Date.now()};commit()});
   }else{
     const D=dishes();
     m.innerHTML=D.length?D.map(d=>`<div class="card"><div class="row" data-id="${d.id}"><input type="checkbox" ${d.on?'checked':''}><span class="n">${esc(d.name)}<br><small>${d.items.length} produktów</small></span><button class="btn s" data-edit="${d.id}">Edytuj</button></div></div>`).join(''):'<div class="empty">Brak dań. Dodaj pierwsze przyciskiem poniżej.</div>';
@@ -240,6 +259,7 @@ function importDish(){
 
 $('#t-list').onclick=()=>{tab='list';render()};
 $('#t-dishes').onclick=()=>{tab='dishes';render()};
+$('#t-loose').onclick=()=>{tab='loose';render()};
 $('#fab').onclick=()=>editDish();
 render();
 </script>
