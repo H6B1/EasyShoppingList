@@ -17,7 +17,7 @@ header button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:
 main{padding:12px;max-width:640px;margin:auto}
 .card{background:var(--c);border:1px solid var(--b);border-radius:12px;margin-bottom:8px}
 .row{display:flex;align-items:center;gap:12px;padding:14px;user-select:none;-webkit-user-select:none}
-.row input[type=checkbox]{margin:-12px 0;padding:12px;margin-right:6px;box-sizing:content-box}
+.row input[type=checkbox]{margin:-12px -6px -12px -12px;padding:12px;box-sizing:content-box}
 .row .n{flex:1}.row .q{color:var(--m);font-variant-numeric:tabular-nums}
 .row.done .n,.row.done .q{text-decoration:line-through;opacity:.45}
 input[type=checkbox]{width:14px;height:14px;accent-color:var(--g)}
@@ -59,7 +59,7 @@ small{color:var(--m)}
 
 <script type="module">
 const $=s=>document.querySelector(s);
-const VERSION='0.5.2';
+const VERSION='0.5.3';
 $('#ver').textContent='v'+VERSION;
 const UNITS=['szt','g','kg','ml','l','łyżka','łyżeczka','opak.','szkl.'];
 const uid=()=>Math.random().toString(36).slice(2,10);
