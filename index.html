@@ -13,7 +13,7 @@ body{margin:0;font:17px/1.35 system-ui,-apple-system,sans-serif;background:var(-
 header{position:sticky;top:0;z-index:5;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--b);color:var(--t);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:10px}
 header h1{font-size:19px;white-space:nowrap;font-weight:800;letter-spacing:-.02em;margin:0;flex:1}
 header button{background:var(--g);color:#fff;border:0;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600}
-#st{font-size:10px;color:var(--m);max-width:38%;text-align:right;line-height:1.2}
+#st{font-size:13px;color:var(--m);text-align:right;padding:6px 4px;cursor:pointer}
 main{padding:14px 16px;max-width:640px;margin:auto}
 .card{background:var(--c);border-radius:18px;margin-bottom:10px;box-shadow:var(--sh)}
 .row{display:flex;align-items:center;gap:14px;padding:16px;user-select:none;-webkit-user-select:none}
@@ -63,7 +63,7 @@ small{color:var(--m)}
 
 <script type="module">
 const $=s=>document.querySelector(s);
-const VERSION='0.8.0';
+const VERSION='0.8.1';
 $('#ver').textContent='v'+VERSION;
 const UNITS=['szt','g','kg','ml','l','łyżka','łyżeczka','opak.','szkl.'];
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -102,10 +102,10 @@ const peers={};const senders=[];
 const chan={};
 const upd=()=>{
   const n=new Set(Object.values(peers).flat()).size;
-  const ch=Object.entries(chan).map(([k,v])=>k+(v==='ok'?'✓':v==='...'?'…':'✗')).join(' ');
-  $('#st').textContent=(n?`● online (${n})`:'czekam na drugą osobę')+' · '+ch;
+  $('#st').textContent=n?`● ${n} online`:'○ sam';
+  $('#st').style.color=n?'var(--g)':'';
 };
-$('#st').onclick=()=>alert(Object.entries(chan).map(([k,v])=>k+': '+v).join('\n')+'\nPokój: '+room);
+$('#st').onclick=()=>alert('Połączenia:\n'+Object.entries(chan).map(([k,v])=>k+': '+(v==='ok'?'OK':v==='...'?'łączenie…':'błąd – '+v)).join('\n')+'\n\nOsoby online: '+new Set(Object.values(peers).flat()).size+'\nPokój: '+room);
 async function join(name,url){
   chan[name]='...';upd();
   try{
