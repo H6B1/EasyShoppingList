@@ -16,7 +16,8 @@ header button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:
 #st{font-size:12px;opacity:.9}
 main{padding:12px;max-width:640px;margin:auto}
 .card{background:var(--c);border:1px solid var(--b);border-radius:12px;margin-bottom:8px}
-.row{display:flex;align-items:center;gap:12px;padding:14px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.row{display:flex;align-items:center;gap:12px;padding:14px;user-select:none;-webkit-user-select:none}
+.row input[type=checkbox]{margin:-10px;padding:10px;box-sizing:content-box}
 .row .n{flex:1}.row .q{color:var(--m);font-variant-numeric:tabular-nums}
 .row.done .n,.row.done .q{text-decoration:line-through;opacity:.45}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--g)}
@@ -167,7 +168,7 @@ function render(){
     const T=totals().sort((a,b)=>{const ca=!!S.checked[a.key]?.v,cb=!!S.checked[b.key]?.v;return ca-cb||a.name.localeCompare(b.name,'pl')});
     if(!T.length){m.innerHTML='<div class="empty">Lista jest pusta.<br>Dodaj dania w zakładce „Dania” albo luźne produkty w „Luźne”.</div>';return}
     m.innerHTML=T.map(t=>{const c=S.checked[t.key]?.v;return `<div class="card"><div class="row ${c?'done':''}" data-k="${esc(t.key)}"><input type="checkbox" ${c?'checked':''}><span class="n">${esc(t.name)}</span><span class="q">${esc(t.text)}</span></div></div>`}).join('')+
-      `<div class="acts"><button class="btn s" id="reset">Wyczyść zaznaczenia</button></div><p style="text-align:center"><small>Przytrzymaj pozycję, by zobaczyć z jakich dań pochodzi.</small></p>`;
+      `<div class="acts"><button class="btn s" id="reset">Wyczyść zaznaczenia</button></div><p style="text-align:center"><small>Kliknij nazwę produktu, by zobaczyć z jakich dań pochodzi.</small></p>`;
     $('#reset').onclick=()=>{const ts=Date.now();for(const k of Object.keys(S.checked))S.checked[k]={v:false,ts};commit()};
     m.querySelectorAll('.row').forEach(bindRow);
   }else if(tab==='loose'){
@@ -188,16 +189,12 @@ function render(){
   }
 }
 
-/* ---------- przytrzymanie / klik na liście ---------- */
+/* ---------- checkbox odhacza, klik w tekst pokazuje źródła ---------- */
 function bindRow(r){
-  const key=r.dataset.k;let timer=null,long=false,sx=0,sy=0;
-  const toggle=()=>{S.checked[key]={v:!S.checked[key]?.v,ts:Date.now()};commit()};
-  r.addEventListener('contextmenu',e=>e.preventDefault());
-  r.addEventListener('pointerdown',e=>{long=false;sx=e.clientX;sy=e.clientY;timer=setTimeout(()=>{long=true;showParts(key)},450)});
-  r.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>10)clearTimeout(timer)});
-  const end=()=>clearTimeout(timer);
-  r.addEventListener('pointerup',end);r.addEventListener('pointercancel',end);r.addEventListener('pointerleave',end);
-  r.addEventListener('click',e=>{e.preventDefault();if(!long)toggle()});
+  const key=r.dataset.k;
+  const cb=r.querySelector('input');
+  cb.onchange=()=>{S.checked[key]={v:cb.checked,ts:Date.now()};commit()};
+  r.addEventListener('click',e=>{if(e.target!==cb)showParts(key)});
 }
 function showParts(key){
   const t=totals().find(x=>x.key===key);if(!t)return;
