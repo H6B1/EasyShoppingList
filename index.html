@@ -62,7 +62,7 @@ small{color:var(--m)}
 
 <script type="module">
 const $=s=>document.querySelector(s);
-const VERSION='0.6.0';
+const VERSION='0.6.1';
 $('#ver').textContent='v'+VERSION;
 const UNITS=['szt','g','kg','ml','l','łyżka','łyżeczka','opak.','szkl.'];
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -237,7 +237,7 @@ function editDish(id){
 }
 
 /* ---------- import z LLM ---------- */
-const PROMPT=`Przeczytaj poniższy przepis (link lub tekst) i zwróć WYŁĄCZNIE JSON, bez komentarza, w formacie:
+const PROMPT=`Przeczytaj poniższy przepis (link lub tekst) i zwróć WYŁĄCZNIE JSON, bez żadnego komentarza przed ani po. Umieść go w JEDNYM bloku kodu (trzy odwrotne apostrofy i słowo json, czyli \`\`\`json … \`\`\`), żebym mógł skopiować go przyciskiem „Kopiuj” przy bloku kodu. Format:
 {"name":"Nazwa dania","items":[{"name":"produkt w mianowniku, liczba pojedyncza, np. mąka pszenna","qty":500,"unit":"g"}]}
 Dozwolone jednostki: szt, g, kg, ml, l, łyżka, łyżeczka, opak., szkl. Pomiń sól, pieprz i wodę. Ilości dla całego przepisu jako liczby.
 
