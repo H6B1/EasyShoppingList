@@ -41,6 +41,7 @@ input:not([type=checkbox]):focus,select:focus,textarea:focus{outline:2px solid v
 .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.acts>*{flex:1}
 small{color:var(--m)}
 .sub{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--b)}
+.fx{position:fixed;z-index:50;pointer-events:none;line-height:1;will-change:transform,opacity}
 </style>
 </head>
 <body>
@@ -62,7 +63,7 @@ small{color:var(--m)}
 
 <script type="module">
 const $=s=>document.querySelector(s);
-const VERSION='0.7.0';
+const VERSION='0.8.0';
 $('#ver').textContent='v'+VERSION;
 const UNITS=['szt','g','kg','ml','l','łyżka','łyżeczka','opak.','szkl.'];
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -265,6 +266,32 @@ $('#t-dishes').onclick=()=>{tab='dishes';render()};
 $('#t-loose').onclick=()=>{tab='loose';render()};
 $('#fab').onclick=()=>editDish();
 render();
+
+/* ---------- goryl z bananem (raz, 15 s po starcie) ---------- */
+setTimeout(()=>{
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const W=innerWidth,H=innerHeight;
+  const mk=(t,size)=>{const e=document.createElement('div');e.className='fx';e.textContent=t;e.style.fontSize=size+'px';e.style.left='0';e.style.top='0';document.body.appendChild(e);return e};
+  const g=mk('🦍',84);
+  const pts=[[-100,H*.55],[W*.2,H*.25],[W*.45,H*.6],[W*.7,H*.2],[W*.5,H*.4]];
+  const kf=pts.map(([x,y],i)=>({transform:`translate(${x}px,${y}px) scaleX(${i%2?-1:1}) rotate(${i%2?12:-12}deg)`,offset:i/(pts.length-1)}));
+  const run=g.animate(kf,{duration:2600,easing:'ease-in-out',fill:'forwards'});
+  run.onfinish=()=>{
+    const [gx,gy]=pts[pts.length-1];
+    const b=mk('🍌',40);
+    const fly=b.animate([
+      {transform:`translate(${gx}px,${gy}px) scale(.5) rotate(0deg)`,opacity:1},
+      {transform:`translate(${W/2-20}px,${H/2-20}px) scale(3) rotate(540deg)`,opacity:1,offset:.85},
+      {transform:`translate(${W/2-20}px,${H/2-20}px) scale(6) rotate(720deg)`,opacity:0}
+    ],{duration:900,easing:'ease-in'});
+    fly.onfinish=()=>{
+      b.remove();
+      const t=mk('💥',120);t.style.transform=`translate(${W/2-60}px,${H/2-60}px)`;
+      t.animate([{opacity:1,transform:`translate(${W/2-60}px,${H/2-60}px) scale(.5)`},{opacity:0,transform:`translate(${W/2-60}px,${H/2-60}px) scale(1.6)`}],{duration:700}).onfinish=()=>t.remove();
+      g.animate([{opacity:1},{opacity:0}],{duration:600,delay:300,fill:'forwards'}).onfinish=()=>g.remove();
+    };
+  };
+},15000);
 </script>
 </body>
 </html>
