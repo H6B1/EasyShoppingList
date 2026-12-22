@@ -62,7 +62,7 @@ small{color:var(--m)}
 
 <script type="module">
 const $=s=>document.querySelector(s);
-const VERSION='0.6.1';
+const VERSION='0.7.0';
 $('#ver').textContent='v'+VERSION;
 const UNITS=['szt','g','kg','ml','l','łyżka','łyżeczka','opak.','szkl.'];
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -147,7 +147,7 @@ function totals(){
     if(!d.on)continue;
     for(const it of d.items){
       if(!it.name.trim())continue;
-      const [q,u]=toBase(+it.qty||0,it.unit);
+      const [q,u]=toBase((+it.qty||0)*(+d.mult||1),it.unit);
       const key=norm(it.name);
       const t=T[key]||(T[key]={key,name:it.name.trim(),units:{},parts:[]});
       t.units[u]=(t.units[u]||0)+q;t.parts.push({dish:d.name,qty:q,unit:u});
@@ -186,7 +186,7 @@ function render(){
     m.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;S.loose[id]={...S.loose[id],del:true,ts:Date.now()};commit()});
   }else{
     const D=dishes();
-    m.innerHTML=D.length?D.map(d=>`<div class="card"><div class="row" data-id="${d.id}"><input type="checkbox" ${d.on?'checked':''}><span class="n">${esc(d.name)}<br><small>${d.items.length} produktów</small></span><button class="btn s" data-edit="${d.id}">Edytuj</button></div></div>`).join(''):'<div class="empty">Brak dań. Dodaj pierwsze przyciskiem poniżej.</div>';
+    m.innerHTML=D.length?D.map(d=>`<div class="card"><div class="row" data-id="${d.id}"><input type="checkbox" ${d.on?'checked':''}><span class="n">${esc(d.name)}<br><small>${d.items.length} produktów${(+d.mult||1)!==1?` · <b>×${+d.mult}</b>`:''}</small></span><button class="btn s" data-edit="${d.id}">Edytuj</button></div></div>`).join(''):'<div class="empty">Brak dań. Dodaj pierwsze przyciskiem poniżej.</div>';
     m.querySelectorAll('.row').forEach(r=>{
       const id=r.dataset.id;
       r.querySelector('input').onchange=e=>{const d=S.dishes[id];d.on=e.target.checked;d.ts=Date.now();commit()};
@@ -219,7 +219,7 @@ function itemRow(it={name:'',qty:'',unit:'szt'}){
 }
 function editDish(id){
   const d=id?S.dishes[id]:{name:'',items:[{name:'',qty:'',unit:'szt'}],on:true};
-  open(`<h2>${id?'Edytuj danie':'Nowe danie'}</h2><input id="dn" placeholder="Nazwa dania" value="${esc(d.name)}" style="margin-bottom:10px"><div id="its">${d.items.map(itemRow).join('')}</div>
+  open(`<h2>${id?'Edytuj danie':'Nowe danie'}</h2><input id="dn" placeholder="Nazwa dania" value="${esc(d.name)}" style="margin-bottom:10px"><label style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span>Mnożnik (porcje)</span><input id="dm" type="number" inputmode="decimal" step="any" min="0" value="${+d.mult||1}" style="width:90px"></label><div id="its">${d.items.map(itemRow).join('')}</div>
   <div class="acts"><button class="btn s" id="addi">+ Produkt</button><button class="btn s" id="imp">Import z LLM</button></div>
   <div class="acts"><button class="btn" id="ok">Zapisz</button>${id?'<button class="btn d" id="del">Usuń</button>':''}</div>`);
   const its=$('#its');
@@ -230,7 +230,7 @@ function editDish(id){
     const name=$('#dn').value.trim();if(!name){$('#dn').focus();return}
     const items=[...its.children].map(r=>{const i=r.querySelectorAll('input,select');return{name:i[0].value.trim(),qty:+i[1].value||0,unit:i[2].value}}).filter(i=>i.name);
     const did=id||uid();
-    S.dishes[did]={id:did,name,items,on:d.on,ts:Date.now()};
+    S.dishes[did]={id:did,name,items,on:d.on,mult:+$('#dm').value>0?+$('#dm').value:1,ts:Date.now()};
     close();commit();
   };
   if(id)$('#del').onclick=()=>{if(confirm('Usunąć danie?')){S.dishes[id]={...S.dishes[id],del:true,on:false,ts:Date.now()};close();commit()}};
