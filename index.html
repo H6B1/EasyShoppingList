@@ -63,7 +63,7 @@ small{color:var(--m)}
 
 <script type="module">
 const $=s=>document.querySelector(s);
-const VERSION='0.8.1';
+const VERSION='0.9.0';
 $('#ver').textContent='v'+VERSION;
 const UNITS=['szt','g','kg','ml','l','łyżka','łyżeczka','opak.','szkl.'];
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -267,31 +267,64 @@ $('#t-loose').onclick=()=>{tab='loose';render()};
 $('#fab').onclick=()=>editDish();
 render();
 
-/* ---------- goryl z bananem (raz, 15 s po starcie) ---------- */
+/* ---------- goryl z bananami (raz, 10 s po starcie) ---------- */
+const GORILLA=`<svg viewBox="0 0 200 230" xmlns="http://www.w3.org/2000/svg"><defs>
+<radialGradient id="gb" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#4a4a4a"/><stop offset="1" stop-color="#101010"/></radialGradient>
+<radialGradient id="gf" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#6b5a4e"/><stop offset="1" stop-color="#2e2520"/></radialGradient></defs>
+<ellipse cx="38" cy="150" rx="30" ry="62" fill="url(#gb)" transform="rotate(14 38 150)"/>
+<ellipse cx="162" cy="150" rx="30" ry="62" fill="url(#gb)" transform="rotate(-14 162 150)"/>
+<ellipse cx="100" cy="158" rx="68" ry="68" fill="url(#gb)"/>
+<ellipse cx="100" cy="150" rx="40" ry="44" fill="#2c2c2c" opacity=".9"/>
+<g stroke="#555" stroke-width="1.5" stroke-linecap="round" opacity=".7"><path d="M80 135l6 12M95 130l2 16M110 130l-2 16M122 136l-6 12M88 160l5 10M112 160l-5 10"/></g>
+<ellipse cx="22" cy="205" rx="22" ry="16" fill="#1a1a1a"/><ellipse cx="178" cy="205" rx="22" ry="16" fill="#1a1a1a"/>
+<ellipse cx="100" cy="68" rx="40" ry="42" fill="url(#gb)"/>
+<ellipse cx="100" cy="34" rx="25" ry="20" fill="#161616"/>
+<ellipse cx="100" cy="80" rx="29" ry="27" fill="url(#gf)"/>
+<path d="M66 60 Q100 44 134 60 L132 70 Q100 58 68 70 Z" fill="#121212"/>
+<circle cx="86" cy="68" r="5" fill="#e9c98a"/><circle cx="114" cy="68" r="5" fill="#e9c98a"/>
+<circle cx="87" cy="69" r="2.6" fill="#000"/><circle cx="113" cy="69" r="2.6" fill="#000"/>
+<ellipse cx="92" cy="86" rx="3" ry="4" fill="#120d0a"/><ellipse cx="108" cy="86" rx="3" ry="4" fill="#120d0a"/>
+<path d="M82 100 Q100 110 118 100" stroke="#120d0a" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M90 103 L93 108 M110 103 L107 108" stroke="#f1e6d0" stroke-width="2.5" stroke-linecap="round"/>
+</svg>`;
+const BANANA=`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M8 14 C36 10 58 30 54 54 C50 38 32 28 12 28 Z" fill="#f9d71c" stroke="#a57c0b" stroke-width="2.5" stroke-linejoin="round"/><path d="M10 16 C34 15 50 28 52 46" fill="none" stroke="#fff3a0" stroke-width="2" opacity=".7"/><path d="M6 12l6 1-1 6z" fill="#5b3b10"/><circle cx="54" cy="54" r="2.6" fill="#4a3210"/></svg>`;
+const SPLAT=`<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><path d="M58 14 C78 8 98 24 100 44 C116 52 112 78 94 84 C92 102 70 110 56 100 C40 110 18 98 22 80 C6 70 10 46 28 42 C28 24 42 16 58 14Z" fill="#f4e19a" stroke="#d9b92c" stroke-width="3" stroke-linejoin="round"/><circle cx="48" cy="56" r="9" fill="#fff6c8"/><circle cx="74" cy="70" r="7" fill="#fff6c8"/><circle cx="62" cy="40" r="5" fill="#e2c24a"/><circle cx="40" cy="78" r="4" fill="#e2c24a"/><path d="M12 100 Q24 82 38 96 Q26 108 12 100Z" fill="#f9d71c" stroke="#a57c0b" stroke-width="2.5"/><path d="M84 12 Q104 14 108 34 Q88 32 84 12Z" fill="#f9d71c" stroke="#a57c0b" stroke-width="2.5"/></svg>`;
 setTimeout(()=>{
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const W=innerWidth,H=innerHeight;
-  const mk=(t,size)=>{const e=document.createElement('div');e.className='fx';e.textContent=t;e.style.fontSize=size+'px';e.style.left='0';e.style.top='0';document.body.appendChild(e);return e};
-  const g=mk('🦍',84);
-  const pts=[[-100,H*.55],[W*.2,H*.25],[W*.45,H*.6],[W*.7,H*.2],[W*.5,H*.4]];
-  const kf=pts.map(([x,y],i)=>({transform:`translate(${x}px,${y}px) scaleX(${i%2?-1:1}) rotate(${i%2?12:-12}deg)`,offset:i/(pts.length-1)}));
-  const run=g.animate(kf,{duration:2600,easing:'ease-in-out',fill:'forwards'});
-  run.onfinish=()=>{
-    const [gx,gy]=pts[pts.length-1];
-    const b=mk('🍌',40);
-    const fly=b.animate([
-      {transform:`translate(${gx}px,${gy}px) scale(.5) rotate(0deg)`,opacity:1},
-      {transform:`translate(${W/2-20}px,${H/2-20}px) scale(3) rotate(540deg)`,opacity:1,offset:.85},
-      {transform:`translate(${W/2-20}px,${H/2-20}px) scale(6) rotate(720deg)`,opacity:0}
-    ],{duration:900,easing:'ease-in'});
-    fly.onfinish=()=>{
-      b.remove();
-      const t=mk('💥',120);t.style.transform=`translate(${W/2-60}px,${H/2-60}px)`;
-      t.animate([{opacity:1,transform:`translate(${W/2-60}px,${H/2-60}px) scale(.5)`},{opacity:0,transform:`translate(${W/2-60}px,${H/2-60}px) scale(1.6)`}],{duration:700}).onfinish=()=>t.remove();
-      g.animate([{opacity:1},{opacity:0}],{duration:600,delay:300,fill:'forwards'}).onfinish=()=>g.remove();
-    };
+  const mk=(html,w)=>{const e=document.createElement('div');e.className='fx';e.innerHTML=html;e.style.width=w+'px';e.style.left='0';e.style.top='0';document.body.appendChild(e);return e};
+  const dim=document.createElement('div');dim.className='fx';dim.style.cssText='inset:0;background:rgba(0,0,0,.35)';document.body.appendChild(dim);
+  dim.animate([{opacity:0},{opacity:1}],{duration:500,fill:'forwards'});
+  const GW=Math.min(W*.8,340),GH=GW*1.15;
+  const g=mk(GORILLA,GW);g.style.filter='drop-shadow(0 0 22px rgba(255,255,255,.55)) drop-shadow(0 12px 18px rgba(0,0,0,.6))';
+  const pos=(fx,fy)=>[fx*(W-GW),fy*(H-GH)];
+  const path=[[-.6,.7],[.1,.1],[.9,.55],[.2,.8],[.85,.15],[.5,.45]].map(([a,b])=>pos(a,b));
+  const kf=path.map(([x,y],i)=>({transform:`translate(${x}px,${y}px) scaleX(${i%2?-1:1}) rotate(${i%2?9:-9}deg)`,offset:i/(path.length-1)}));
+  g.animate(kf,{duration:3200,easing:'cubic-bezier(.3,.1,.3,1)',fill:'forwards'}).onfinish=()=>{
+    const [gx,gy]=path[path.length-1];
+    const sx=gx+GW/2-30,sy=gy+GH*.3;
+    const N=16;let done=0;
+    for(let i=0;i<N;i++)setTimeout(()=>{
+      const tx=Math.random()*(W-120)+10,ty=Math.random()*(H-120)+10;
+      const b=mk(BANANA,60);const rot=(Math.random()<.5?-1:1)*(360+Math.random()*540);
+      b.animate([
+        {transform:`translate(${sx}px,${sy}px) scale(.6) rotate(0deg)`,opacity:1},
+        {transform:`translate(${tx}px,${ty}px) scale(3.2) rotate(${rot}deg)`,opacity:1,offset:.9},
+        {transform:`translate(${tx}px,${ty}px) scale(4) rotate(${rot}deg)`,opacity:0}
+      ],{duration:750,easing:'ease-in'}).onfinish=()=>{
+        b.remove();
+        const sp=mk(SPLAT,130+Math.random()*70);const r=Math.random()*360;
+        sp.animate([{opacity:1,transform:`translate(${tx-40}px,${ty-40}px) scale(.4) rotate(${r}deg)`},{opacity:1,transform:`translate(${tx-40}px,${ty-40}px) scale(1) rotate(${r}deg)`,offset:.12},{opacity:1,transform:`translate(${tx-40}px,${ty-40}px) scale(1.02) rotate(${r}deg)`,offset:.8},{opacity:0,transform:`translate(${tx-40}px,${ty+30}px) scale(1.05) rotate(${r}deg)`}],{duration:3200}).onfinish=()=>{
+          sp.remove();
+          if(++done===N){
+            g.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'}).onfinish=()=>g.remove();
+            dim.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'}).onfinish=()=>dim.remove();
+          }
+        };
+      };
+    },i*170);
   };
-},15000);
+},10000);
 </script>
 </body>
 </html>
